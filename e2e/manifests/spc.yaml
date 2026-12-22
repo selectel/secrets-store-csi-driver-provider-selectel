@@ -1,0 +1,27 @@
+apiVersion: secrets-store.csi.x-k8s.io/v1
+kind: SecretProviderClass
+metadata:
+  name: selectel-e2e
+  namespace: e2e
+spec:
+  provider: selectel
+  parameters:
+    accountID: "123456"
+    projectID: e2e-project
+    authURL: http://fake-selectel.e2e.svc:8080/identity/v3
+    apiURL: http://fake-selectel.e2e.svc:8080/secrets-manager/
+    objects: |
+      - key: app-db
+        fileName: db.json
+      - key: app-db
+        property: password
+        fileName: db-password
+      - key: app-db
+        version: 1
+        fileName: db-v1
+  secretObjects:
+    - secretName: app-db-synced
+      type: Opaque
+      data:
+        - objectName: db-password
+          key: password
