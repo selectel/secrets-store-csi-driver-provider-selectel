@@ -1,0 +1,8 @@
+Selectel provider for the Secrets Store CSI Driver is installed.
+
+The Secrets Store CSI Driver must watch the same providers directory:
+  {{ .Values.providersDir }}
+(for the driver chart: --set linux.providersDir={{ .Values.providersDir }}).
+
+Selectel credentials come from a Secret with the keys username and password, in the namespace of the pod
+that references it through nodePublishSecretRef.

@@ -1,0 +1,34 @@
+image:
+  repository: selectel/secrets-store-csi-driver-provider-selectel
+  # Defaults to the chart appVersion.
+  tag: ""
+  pullPolicy: IfNotPresent
+
+# Directory the Secrets Store CSI Driver watches for provider sockets.
+providersDir: /var/run/secrets-store-csi-providers
+healthPort: 8080
+logLevel: info
+
+resources:
+  requests:
+    cpu: 50m
+    memory: 100Mi
+  limits:
+    memory: 100Mi
+
+nodeSelector:
+  kubernetes.io/os: linux
+tolerations: []
+affinity: {}
+podAnnotations: {}
+priorityClassName: ""
+
+securityContext:
+  # Rendered into spec.template.spec.securityContext only if not empty.
+  pod: {}
+  # Rendered into containers[0].securityContext only if not empty.
+  container: {}
+
+serviceAccount:
+  create: true
+  name: ""
