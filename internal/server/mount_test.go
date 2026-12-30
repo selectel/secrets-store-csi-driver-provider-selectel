@@ -4,9 +4,11 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"io"
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
+	"strconv"
 	"strings"
 	"sync"
 	"testing"
@@ -270,4 +272,41 @@ func TestMountLogsRequestWithoutValues(t *testing.T) {
 	require.NoError(t, err)
 	assert.Contains(t, e.logs.String(), `"current_object_version"`)
 	assert.False(t, strings.Contains(e.logs.String(), testPassword))
+}
+
+// A gateway may echo the request in its answer: its body must not reach the error or the log, and its
+// 404 does not mean that the secret is missing.
+func TestMountGatewayResponseIsInternal(t *testing.T) {
+	for _, code := range []int{http.StatusNotFound, http.StatusForbidden} {
+		t.Run(http.StatusText(code), func(t *testing.T) {
+			testGatewayResponse(t, code)
+		})
+	}
+}
+
+func testGatewayResponse(t *testing.T, code int) {
+	t.Helper()
+	e := newEnv(t)
+	var echoed string
+	gateway := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if strings.HasPrefix(r.URL.Path, "/secrets-manager/") {
+			echoed = r.Header.Get("X-Auth-Token")
+			w.WriteHeader(code)
+			_, _ = io.WriteString(w, "no route, token "+echoed+" password "+testPassword+" value "+testSecretValue)
+			return
+		}
+		e.fake.ServeHTTP(w, r)
+	}))
+	t.Cleanup(gateway.Close)
+
+	_, err := e.server.Mount(context.Background(), mountReq(e.params(gateway.URL, "- key: db\n"), goodSecrets()))
+
+	require.Error(t, err)
+	assert.Equal(t, codes.Internal, status.Code(err))
+	assert.Contains(t, status.Convert(err).Message(), "HTTP status "+strconv.Itoa(code))
+	require.NotEmpty(t, echoed)
+	output := status.Convert(err).Message() + "\n" + e.logs.String()
+	for _, value := range []string{echoed, testPassword, testSecretValue} {
+		assert.NotContains(t, output, value)
+	}
 }

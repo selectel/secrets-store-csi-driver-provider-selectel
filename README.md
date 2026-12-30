@@ -154,7 +154,7 @@ fixed `version` do not change.
 | `InvalidArgument` | Invalid parameters, objects, permission, `caBundle` or missing `username`/`password`. |
 | `Unauthenticated` | Keystone rejected the credentials, or Secrets Manager rejected a newly issued token. |
 | `NotFound` | Secret, version or `property` not found. |
-| `Internal` | Any other failure, e.g. network or API errors. |
+| `Internal` | Any other failure, e.g. network or API errors, or a response that is not from the API, including a 404 of a gateway. |
 
 Requests that fail with throttling, a server error or a network error are retried twice, one second
 apart. A token rejected by Secrets Manager is replaced and the request is repeated once.

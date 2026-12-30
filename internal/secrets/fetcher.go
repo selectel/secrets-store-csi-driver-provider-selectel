@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"net/http"
 	"strconv"
+	"strings"
 	"sync"
 	"time"
 
@@ -189,11 +190,34 @@ func mapReadError(err error, obj config.Object) error {
 		errors.Is(err, secretsmanagererrors.ErrUnauthorizedStatusText) {
 		return fmt.Errorf("%w: Secrets Manager rejected a new token", ErrUnauthenticated)
 	}
-	if errors.Is(err, secretsmanagererrors.ErrNotFoundStatusText) {
+	// A 404 of a gateway or of a wrong address is not an answer about the secret.
+	if errors.Is(err, secretsmanagererrors.ErrNotFoundStatusText) &&
+		!errors.Is(err, secretsmanagererrors.ErrUnexpectedResponse) {
 		if obj.Latest {
 			return fmt.Errorf("secret %q not found: %w", obj.Key, ErrNotFound)
 		}
 		return fmt.Errorf("version %d of secret %q not found: %w", obj.Version, obj.Key, ErrNotFound)
 	}
-	return fmt.Errorf("read secret %q: %w", obj.Key, err)
+	return fmt.Errorf("read secret %q: %w", obj.Key, withoutResponseBody(err))
+}
+
+// redactedError replaces the text of an error and keeps it for errors.Is and errors.As.
+type redactedError struct {
+	text string
+	err  error
+}
+
+func (e redactedError) Error() string { return e.text }
+
+func (e redactedError) Unwrap() error { return e.err }
+
+// withoutResponseBody drops the body of a response that is not from the Secrets Manager API: the SDK
+// puts it into the error text, and a gateway may echo the token there.
+func withoutResponseBody(err error) error {
+	var sdkErr secretsmanagererrors.Error
+	if !errors.As(err, &sdkErr) || !errors.Is(sdkErr.Cause, secretsmanagererrors.ErrUnexpectedResponse) {
+		return err
+	}
+	status, _, _ := strings.Cut(sdkErr.Desc, ": ") // "HTTP status 502: <body>"
+	return redactedError{text: strings.ReplaceAll(err.Error(), sdkErr.Desc, status), err: err}
 }
