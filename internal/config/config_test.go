@@ -203,6 +203,17 @@ func TestParseFileNameValidation(t *testing.T) {
 		assert.Equal(t, "app-db", cfg.Objects[0].FileName)
 	})
 
+	t.Run("space inside", func(t *testing.T) {
+		cfg, err := parseWithObjects(t, "- key: k\n  fileName: my file.txt\n")
+		require.NoError(t, err)
+		assert.Equal(t, "my file.txt", cfg.Objects[0].FileName)
+	})
+	t.Run("key with spaces and explicit fileName", func(t *testing.T) {
+		cfg, err := parseWithObjects(t, "- key: \" k \"\n  fileName: k\n")
+		require.NoError(t, err)
+		assert.Equal(t, " k ", cfg.Objects[0].Key)
+	})
+
 	tests := []struct {
 		name    string
 		objects string
@@ -216,6 +227,16 @@ func TestParseFileNameValidation(t *testing.T) {
 		{"backslash", "- key: k\n  fileName: a\\b\n", "k"},
 		{"empty key and fileName", "- key: \"\"\n  fileName: \"\"\n", "key"},
 		{"duplicate", "- key: a\n  fileName: same\n- key: b\n  fileName: same\n", "same"},
+		{"newline", "- key: k\n  fileName: \"a\\nb\"\n", "control characters"},
+		{"tab", "- key: k\n  fileName: \"a\\tb\"\n", "control characters"},
+		{"NUL", "- key: k\n  fileName: \"a\\0b\"\n", "control characters"},
+		{"DEL", "- key: k\n  fileName: \"a\\x7fb\"\n", "control characters"},
+		{"control in key", "- key: \"a\\nb\"\n", "set fileName"},
+		{"leading space", "- key: k\n  fileName: \" x\"\n", "whitespace"},
+		{"trailing space", "- key: k\n  fileName: \"x \"\n", "whitespace"},
+		{"only spaces", "- key: k\n  fileName: \"  \"\n", "whitespace"},
+		{"no-break space", "- key: k\n  fileName: \"x\\u00a0\"\n", "whitespace"},
+		{"space around key", "- key: \" k \"\n", "set fileName"},
 		{"duplicate default", "- key: a\n- key: a\n  property: p\n", "a"},
 	}
 	for _, tt := range tests {

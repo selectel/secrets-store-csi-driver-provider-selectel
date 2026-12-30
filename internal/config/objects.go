@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"strconv"
 	"strings"
+	"unicode"
 
 	"sigs.k8s.io/yaml"
 )
@@ -104,6 +105,19 @@ func validateFileName(key, explicit, fileName string) error {
 			return fmt.Errorf("object %q: key contains a path separator, set fileName", key)
 		}
 		return fmt.Errorf("object %q: fileName %q must not contain path separators", key, fileName)
+	}
+	problem := ""
+	switch {
+	case strings.ContainsFunc(fileName, unicode.IsControl):
+		problem = "control characters"
+	case strings.TrimSpace(fileName) != fileName:
+		problem = "leading or trailing whitespace"
+	}
+	if problem != "" {
+		if explicit == "" {
+			return fmt.Errorf("object %q: key contains %s, set fileName", key, problem)
+		}
+		return fmt.Errorf("object %q: fileName %q must not contain %s", key, fileName, problem)
 	}
 	// ".." prefix also rejects the driver's service directories such as "..data".
 	if fileName == "." || strings.HasPrefix(fileName, "..") {

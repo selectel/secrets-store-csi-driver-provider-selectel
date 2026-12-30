@@ -138,8 +138,8 @@ the default is `0644`.
 | `property` | no | [gjson](https://github.com/tidwall/gjson) path into a JSON value; empty means the whole value. |
 | `fileName` | no | File name in the volume; defaults to `key`. |
 
-`fileName` rules: no `/` or `\`, not `.`, must not start with `..`, and must be unique among the objects.
-A `key` that contains a path separator needs an explicit `fileName`.
+`fileName` rules: no `/`, `\` or control characters, no leading or trailing whitespace, not `.`, must not start
+with `..`, and must be unique among the objects. A `key` that breaks these rules needs an explicit `fileName`.
 
 ## Rotation
 
