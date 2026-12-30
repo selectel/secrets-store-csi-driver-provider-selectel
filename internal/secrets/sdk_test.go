@@ -8,7 +8,6 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"github.com/selectel/secrets-store-csi-driver-provider-selectel/internal/auth"
 	"github.com/selectel/secrets-store-csi-driver-provider-selectel/internal/config"
 	"github.com/selectel/secrets-store-csi-driver-provider-selectel/internal/fakeselectel"
 )
@@ -35,7 +34,6 @@ func configFor(srv *httptest.Server, objects ...config.Object) config.Config {
 		AccountID: testAccount,
 		ProjectID: testProject,
 		AuthURL:   srv.URL + "/identity/v3",
-		APIURL:    srv.URL + "/secrets-manager/",
 		Username:  testUser,
 		Password:  testPassword,
 		FileMode:  0o644,
@@ -52,7 +50,7 @@ func TestFetchLatest(t *testing.T) {
 	fake.SetSecret("db", []byte("v1"))
 	fake.SetSecret("db", []byte("v2"))
 
-	got, err := NewFetcher(auth.NewTokenCache()).Fetch(context.Background(), configFor(srv, latest("db")))
+	got, err := NewFetcher().Fetch(context.Background(), configFor(srv, latest("db")))
 
 	require.NoError(t, err)
 	assert.Equal(t, []Result{{FileName: "db", Contents: []byte("v2"), Version: "2"}}, got)
@@ -64,7 +62,7 @@ func TestFetchVersion(t *testing.T) {
 	fake.SetSecret("db", []byte("v2"))
 	obj := config.Object{Key: "db", Version: 1, FileName: "db"}
 
-	got, err := NewFetcher(auth.NewTokenCache()).Fetch(context.Background(), configFor(srv, obj))
+	got, err := NewFetcher().Fetch(context.Background(), configFor(srv, obj))
 
 	require.NoError(t, err)
 	assert.Equal(t, []Result{{FileName: "db", Contents: []byte("v1"), Version: "1"}}, got)
@@ -76,7 +74,7 @@ func TestFetchProperty(t *testing.T) {
 	password := config.Object{Key: "db", Latest: true, Property: "password", FileName: "db-password"}
 	nested := config.Object{Key: "db", Latest: true, Property: "a.b", FileName: "db-nested"}
 
-	got, err := NewFetcher(auth.NewTokenCache()).Fetch(context.Background(), configFor(srv, password, nested))
+	got, err := NewFetcher().Fetch(context.Background(), configFor(srv, password, nested))
 
 	require.NoError(t, err)
 	assert.Equal(t, []Result{
@@ -99,7 +97,7 @@ func TestFetchPropertyErrors(t *testing.T) {
 			fake.SetSecret("db", []byte(tt.value))
 			obj := config.Object{Key: "db", Latest: true, Property: tt.property, FileName: "db"}
 
-			_, err := NewFetcher(auth.NewTokenCache()).Fetch(context.Background(), configFor(srv, obj))
+			_, err := NewFetcher().Fetch(context.Background(), configFor(srv, obj))
 
 			require.ErrorIs(t, err, ErrNotFound)
 			assert.Contains(t, err.Error(), `"db"`)
@@ -119,7 +117,7 @@ func TestFetchNotFound(t *testing.T) {
 	}
 	for name, obj := range tests {
 		t.Run(name, func(t *testing.T) {
-			_, err := NewFetcher(auth.NewTokenCache()).Fetch(context.Background(), configFor(srv, obj))
+			_, err := NewFetcher().Fetch(context.Background(), configFor(srv, obj))
 
 			require.ErrorIs(t, err, ErrNotFound)
 			assert.Contains(t, err.Error(), obj.Key)
@@ -130,7 +128,7 @@ func TestFetchNotFound(t *testing.T) {
 func TestFetchRetriesOnceAfterRevokedToken(t *testing.T) {
 	fake, srv := newFake(t)
 	fake.SetSecret("db", []byte("v1"))
-	fetcher := NewFetcher(auth.NewTokenCache())
+	fetcher := NewFetcher()
 	cfg := configFor(srv, latest("db"))
 	_, err := fetcher.Fetch(context.Background(), cfg)
 	require.NoError(t, err)
@@ -149,7 +147,7 @@ func TestFetchWrongPasswordIsUnauthenticated(t *testing.T) {
 	cfg := configFor(srv, latest("db"))
 	cfg.Password = "wrong-password-value"
 
-	_, err := NewFetcher(auth.NewTokenCache()).Fetch(context.Background(), cfg)
+	_, err := NewFetcher().Fetch(context.Background(), cfg)
 
 	require.ErrorIs(t, err, ErrUnauthenticated)
 	assert.NotContains(t, err.Error(), "wrong-password-value")
@@ -161,18 +159,7 @@ func TestFetchInvalidCABundle(t *testing.T) {
 	cfg := configFor(srv, latest("db"))
 	cfg.CABundle = []byte("x")
 
-	_, err := NewFetcher(auth.NewTokenCache()).Fetch(context.Background(), cfg)
+	_, err := NewFetcher().Fetch(context.Background(), cfg)
 
 	assert.ErrorIs(t, err, ErrInvalidConfig)
-}
-
-func TestNewFetcherReusesHTTPClient(t *testing.T) {
-	fetcher := NewFetcher(auth.NewTokenCache())
-
-	first, err := fetcher.newHTTP(nil)
-	require.NoError(t, err)
-	second, err := fetcher.newHTTP(nil)
-	require.NoError(t, err)
-
-	assert.Same(t, first, second)
 }

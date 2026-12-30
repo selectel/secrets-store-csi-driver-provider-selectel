@@ -40,7 +40,6 @@ func parseWithObjects(t *testing.T, objects string) (Config, error) {
 func TestParseValid(t *testing.T) {
 	a := validAttrs()
 	a["authURL"] = "http://auth.example/identity/v3"
-	a["apiURL"] = "http://api.example/secrets-manager/"
 	a["caBundle"] = "PEM"
 	a["objects"] = "- key: app-db\n  property: password\n  fileName: db-password\n"
 	a["csi.storage.k8s.io/pod.name"] = "app"
@@ -54,7 +53,6 @@ func TestParseValid(t *testing.T) {
 		AccountID:    "123456",
 		ProjectID:    "proj-1",
 		AuthURL:      "http://auth.example/identity/v3",
-		APIURL:       "http://api.example/secrets-manager/",
 		CABundle:     []byte("PEM"),
 		Username:     "svc",
 		Password:     testPassword,
@@ -70,8 +68,7 @@ func TestParseValid(t *testing.T) {
 func TestParseDefaults(t *testing.T) {
 	cfg, err := Parse(attrs(validAttrs()), validSecrets(), "")
 	require.NoError(t, err)
-	assert.Equal(t, DefaultAuthURL, cfg.AuthURL)
-	assert.Empty(t, cfg.APIURL)
+	assert.Empty(t, cfg.AuthURL) // the SDK knows the default Keystone
 	assert.Equal(t, DefaultFileMode, cfg.FileMode)
 }
 

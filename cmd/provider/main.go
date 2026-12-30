@@ -11,7 +11,6 @@ import (
 	"strings"
 	"syscall"
 
-	"github.com/selectel/secrets-store-csi-driver-provider-selectel/internal/auth"
 	"github.com/selectel/secrets-store-csi-driver-provider-selectel/internal/secrets"
 	"github.com/selectel/secrets-store-csi-driver-provider-selectel/internal/server"
 	"github.com/selectel/secrets-store-csi-driver-provider-selectel/internal/version"
@@ -46,7 +45,7 @@ func realMain() int {
 	err := run(ctx, options{
 		endpoint:   strings.TrimPrefix(*endpoint, "unix://"),
 		healthAddr: *healthAddr,
-		provider:   server.New(secrets.NewFetcher(auth.NewTokenCache()), log),
+		provider:   server.New(secrets.NewFetcher(), log),
 		log:        log,
 	})
 	if err != nil {

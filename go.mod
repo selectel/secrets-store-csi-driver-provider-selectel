@@ -3,11 +3,10 @@ module github.com/selectel/secrets-store-csi-driver-provider-selectel
 go 1.27.0
 
 require (
-	github.com/gophercloud/gophercloud/v2 v2.15.0
-	github.com/selectel/secretsmanager-go v0.4.0
+	github.com/hashicorp/golang-lru/v2 v2.0.7
+	github.com/selectel/secretsmanager-go v0.5.0
 	github.com/stretchr/testify v1.12.1
 	github.com/tidwall/gjson v1.20.2
-	golang.org/x/sync v0.24.0
 	google.golang.org/grpc v1.85.0
 	sigs.k8s.io/secrets-store-csi-driver v1.6.2
 	sigs.k8s.io/yaml v1.6.0

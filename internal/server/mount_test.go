@@ -17,7 +17,6 @@ import (
 	"google.golang.org/grpc/status"
 	"sigs.k8s.io/secrets-store-csi-driver/provider/v1alpha1"
 
-	"github.com/selectel/secrets-store-csi-driver-provider-selectel/internal/auth"
 	"github.com/selectel/secrets-store-csi-driver-provider-selectel/internal/fakeselectel"
 	"github.com/selectel/secrets-store-csi-driver-provider-selectel/internal/secrets"
 )
@@ -71,7 +70,7 @@ func newEnv(t *testing.T) *env {
 	log := slog.New(slog.NewJSONHandler(logs, &slog.HandlerOptions{Level: slog.LevelDebug}))
 	return &env{
 		fake: fake, srv: srv, tokens: rec, logs: logs,
-		server: New(secrets.NewFetcher(auth.NewTokenCache()), log),
+		server: New(secrets.NewFetcher(), log),
 	}
 }
 
@@ -80,7 +79,6 @@ func (e *env) params(base string, objects string) map[string]string {
 		"accountID": "acc",
 		"projectID": "proj",
 		"authURL":   base + "/identity/v3",
-		"apiURL":    base + "/secrets-manager/",
 		"objects":   objects,
 	}
 }

@@ -9,9 +9,6 @@ import (
 	"strings"
 )
 
-// DefaultAuthURL is the Keystone endpoint used when authURL is not set.
-const DefaultAuthURL = "https://cloud.api.selcloud.ru/identity/v3"
-
 // DefaultFileMode is used when the driver sends no permission.
 const DefaultFileMode int32 = 0o644
 
@@ -19,13 +16,13 @@ const maxFileMode = 0o777
 
 // Config is the validated Mount request.
 type Config struct {
-	AccountID, ProjectID, AuthURL string
-	APIURL                        string // empty means the SDK default
-	CABundle                      []byte
-	Username, Password            string
-	FileMode                      int32
-	PodNamespace, PodName         string // for logs only
-	Objects                       []Object
+	AccountID, ProjectID  string
+	AuthURL               string // empty means the default Keystone of the SDK
+	CABundle              []byte
+	Username, Password    string
+	FileMode              int32
+	PodNamespace, PodName string // for logs only
+	Objects               []Object
 }
 
 // Object is one secret to fetch and write as a file.
@@ -49,7 +46,6 @@ func Parse(attributes, secrets, permission string) (Config, error) {
 		AccountID:    attrs["accountID"],
 		ProjectID:    attrs["projectID"],
 		AuthURL:      attrs["authURL"],
-		APIURL:       attrs["apiURL"],
 		PodName:      attrs["csi.storage.k8s.io/pod.name"],
 		PodNamespace: attrs["csi.storage.k8s.io/pod.namespace"],
 	}
@@ -62,10 +58,6 @@ func Parse(attributes, secrets, permission string) (Config, error) {
 	if cfg.ProjectID == "" {
 		return Config{}, errors.New("parameter projectID is required")
 	}
-	if cfg.AuthURL == "" {
-		cfg.AuthURL = DefaultAuthURL
-	}
-
 	if cfg.FileMode, err = parsePermission(permission); err != nil {
 		return Config{}, err
 	}

@@ -20,13 +20,11 @@ limitations under the License.
 package httpclient
 
 import (
-	"crypto/sha256"
 	"crypto/tls"
 	"crypto/x509"
 	"errors"
 	"fmt"
 	"net/http"
-	"sync"
 	"time"
 )
 
@@ -55,43 +53,4 @@ func New(caBundle []byte) (*http.Client, error) {
 		transport.TLSClientConfig = &tls.Config{RootCAs: pool, MinVersion: tls.VersionTLS12}
 	}
 	return &http.Client{Transport: transport, Timeout: Timeout}, nil
-}
-
-// maxClients bounds the cache: every distinct caBundle has its own client, and bundles change
-// over the life of the process, e.g. on CA rotation.
-const maxClients = 16
-
-// Cache reuses one client, and so its connections, per caBundle. It is safe for concurrent use.
-type Cache struct {
-	mu      sync.Mutex
-	clients map[[sha256.Size]byte]*http.Client // keyed by the hash of caBundle
-}
-
-// NewCache creates an empty Cache.
-func NewCache() *Cache {
-	return &Cache{clients: map[[sha256.Size]byte]*http.Client{}}
-}
-
-// Client returns the client of caBundle, building it with New on first use.
-func (c *Cache) Client(caBundle []byte) (*http.Client, error) {
-	key := sha256.Sum256(caBundle)
-	c.mu.Lock()
-	defer c.mu.Unlock()
-	if client, ok := c.clients[key]; ok {
-		return client, nil
-	}
-	client, err := New(caBundle)
-	if err != nil {
-		return nil, err
-	}
-	if len(c.clients) >= maxClients {
-		// Drop an arbitrary entry. Requests already using it are not interrupted.
-		for old, evicted := range c.clients {
-			evicted.CloseIdleConnections()
-			delete(c.clients, old)
-			break
-		}
-	}
-	c.clients[key] = client
-	return client, nil
 }

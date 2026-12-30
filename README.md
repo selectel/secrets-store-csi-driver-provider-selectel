@@ -38,7 +38,8 @@ Chart values: `image.repository`, `image.tag` (defaults to the chart `appVersion
 ## Credentials
 
 Create a Selectel service user. The provider authenticates through Keystone with a password grant:
-`accountID` is the account (domain) and `projectID` is the project that owns the secrets.
+`accountID` is the account (domain) and `projectID` is the project that owns the secrets. The address of
+the Secrets Manager API is taken from the Keystone catalog. Tokens are reused between mounts.
 
 Store the user name and password in a `Secret` with keys `username` and `password`, in the namespace of the pods
 that reference it through `nodePublishSecretRef`:
@@ -120,9 +121,8 @@ A runnable example against a fake Selectel API is in [`e2e/manifests/`](e2e/mani
 | `accountID` | yes | | Selectel account (Keystone domain). |
 | `projectID` | yes | | Project that owns the secrets. |
 | `objects` | yes | | YAML list of secrets to mount, see below. |
-| `authURL` | no | `https://cloud.api.selcloud.ru/identity/v3` | Keystone endpoint. |
-| `apiURL` | no | SDK default | Secrets Manager API endpoint. |
-| `caBundle` | no | system roots | PEM bundle for TLS to `authURL` and `apiURL`. |
+| `authURL` | no | `https://cloud.api.selcloud.ru/identity/v3` | Keystone v3 endpoint, including `/v3`. |
+| `caBundle` | no | system roots | PEM bundle for TLS to Keystone and the Secrets Manager API. |
 
 File permissions come from the driver (`permission` of the mount request, a decimal mode in 0..511);
 the default is `0644`.
@@ -155,6 +155,9 @@ fixed `version` do not change.
 | `Unauthenticated` | Keystone rejected the credentials, or Secrets Manager rejected a newly issued token. |
 | `NotFound` | Secret, version or `property` not found. |
 | `Internal` | Any other failure, e.g. network or API errors. |
+
+Requests that fail with throttling, a server error or a network error are retried twice, one second
+apart. A token rejected by Secrets Manager is replaced and the request is repeated once.
 
 Errors never contain the password, tokens or secret values.
 

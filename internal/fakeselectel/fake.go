@@ -134,7 +134,22 @@ func (s *Server) serveKeystone(w http.ResponseWriter, r *http.Request) {
 	_ = json.NewEncoder(w).Encode(map[string]any{"token": map[string]any{
 		"issued_at":  now.Format(time.RFC3339),
 		"expires_at": now.Add(s.opts.TokenTTL).Format(time.RFC3339),
+		"catalog":    catalog(r),
 	}})
+}
+
+// catalog points to the Secrets Manager API of the fake under the address the client used.
+func catalog(r *http.Request) []map[string]any {
+	scheme := "http"
+	if r.TLS != nil {
+		scheme = "https"
+	}
+	return []map[string]any{{
+		"type": "secrets-manager",
+		"endpoints": []map[string]string{
+			{"interface": "public", "url": scheme + "://" + r.Host + "/secrets-manager/"},
+		},
+	}}
 }
 
 func (s *Server) authorized(r *http.Request) bool {

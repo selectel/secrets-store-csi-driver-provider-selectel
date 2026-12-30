@@ -24,7 +24,6 @@ import (
 	"net"
 	"net/http"
 	"net/http/httptest"
-	"strings"
 	"sync"
 	"sync/atomic"
 	"testing"
@@ -188,100 +187,4 @@ func TestNewDropsStalledH2Connection(t *testing.T) {
 	require.Error(t, get())
 	require.NoError(t, get())
 	assert.Equal(t, int32(2), proxy.accepted.Load())
-}
-
-// bundleVariant returns a valid bundle that differs from other variants of the same certificate.
-func bundleVariant(ca []byte, n int) []byte {
-	return append([]byte(strings.Repeat("\n", n)), ca...)
-}
-
-func TestCacheReusesConnectionForSameBundle(t *testing.T) {
-	var conns atomic.Int32
-	server := httptest.NewUnstartedServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
-		w.WriteHeader(http.StatusOK)
-	}))
-	server.Config.ConnState = func(_ net.Conn, state http.ConnState) {
-		if state == http.StateNew {
-			conns.Add(1)
-		}
-	}
-	server.StartTLS()
-	t.Cleanup(server.Close)
-	ca := serverCAPEM(server)
-
-	cache := NewCache()
-	for range 3 {
-		// A new slice each time, as every mount request parses its own parameters.
-		client, err := cache.Client(append([]byte(nil), ca...))
-		require.NoError(t, err)
-		assert.Equal(t, Timeout, client.Timeout)
-		resp, err := client.Get(server.URL)
-		require.NoError(t, err)
-		_, _ = io.Copy(io.Discard, resp.Body)
-		_ = resp.Body.Close()
-	}
-	assert.Equal(t, int32(1), conns.Load())
-}
-
-func TestCacheSeparatesBundles(t *testing.T) {
-	server := httptest.NewTLSServer(http.NotFoundHandler())
-	t.Cleanup(server.Close)
-	ca := serverCAPEM(server)
-	cache := NewCache()
-
-	system, err := cache.Client(nil)
-	require.NoError(t, err)
-	empty, err := cache.Client([]byte{})
-	require.NoError(t, err)
-	custom, err := cache.Client(ca)
-	require.NoError(t, err)
-	other, err := cache.Client(bundleVariant(ca, 1))
-	require.NoError(t, err)
-
-	assert.Same(t, system, empty)
-	assert.NotSame(t, system, custom)
-	assert.NotSame(t, custom, other)
-}
-
-func TestCacheRejectsInvalidBundleEveryTime(t *testing.T) {
-	cache := NewCache()
-	for range 2 {
-		client, err := cache.Client([]byte("not pem"))
-		require.ErrorIs(t, err, ErrInvalidCABundle)
-		assert.Nil(t, client)
-	}
-	assert.Empty(t, cache.clients)
-}
-
-func TestCacheIsBounded(t *testing.T) {
-	server := httptest.NewTLSServer(http.NotFoundHandler())
-	t.Cleanup(server.Close)
-	ca := serverCAPEM(server)
-	cache := NewCache()
-
-	for n := range maxClients * 3 {
-		client, err := cache.Client(bundleVariant(ca, n))
-		require.NoError(t, err)
-		again, err := cache.Client(bundleVariant(ca, n))
-		require.NoError(t, err)
-		assert.Same(t, client, again)
-	}
-	assert.Len(t, cache.clients, maxClients)
-}
-
-func TestCacheConcurrentUse(t *testing.T) {
-	cache := NewCache()
-	clients := make([]*http.Client, 20)
-	var wg sync.WaitGroup
-	for i := range clients {
-		wg.Go(func() {
-			client, err := cache.Client(nil)
-			assert.NoError(t, err)
-			clients[i] = client
-		})
-	}
-	wg.Wait()
-	for _, client := range clients {
-		assert.Same(t, clients[0], client)
-	}
 }
