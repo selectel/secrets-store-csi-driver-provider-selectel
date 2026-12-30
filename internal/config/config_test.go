@@ -186,6 +186,16 @@ func TestParseObjectVersionNumberOrString(t *testing.T) {
 	}
 }
 
+func TestParseObjectVersionZero(t *testing.T) {
+	for _, version := range []string{`0`, `"0"`} {
+		t.Run(version, func(t *testing.T) {
+			_, err := parseWithObjects(t, "- key: k\n  version: "+version+"\n")
+			require.Error(t, err)
+			assert.Contains(t, err.Error(), `invalid version "0": versions start at 1`)
+		})
+	}
+}
+
 func TestParseFileNameValidation(t *testing.T) {
 	t.Run("default is key", func(t *testing.T) {
 		cfg, err := parseWithObjects(t, "- key: app-db\n")

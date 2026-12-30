@@ -134,7 +134,7 @@ the default is `0644`.
 | Field | Required | Description |
 | --- | --- | --- |
 | `key` | yes | Secret key in Secrets Manager. |
-| `version` | no | `latest` (default, case-insensitive) or a version number. |
+| `version` | no | `latest` (default, case-insensitive) or a version number, starting at 1. |
 | `property` | no | [gjson](https://github.com/tidwall/gjson) path into a JSON value; empty means the whole value. |
 | `fileName` | no | File name in the volume; defaults to `key`. |
 

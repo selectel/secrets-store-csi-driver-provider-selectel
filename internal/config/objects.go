@@ -42,6 +42,9 @@ func (v *objectVersion) UnmarshalJSON(data []byte) error {
 	if err != nil {
 		return fmt.Errorf("invalid version %q: expected a number or \"latest\"", text)
 	}
+	if n == 0 {
+		return fmt.Errorf("invalid version %q: versions start at 1, use a positive number or \"latest\"", text)
+	}
 	v.number = n
 	return nil
 }
