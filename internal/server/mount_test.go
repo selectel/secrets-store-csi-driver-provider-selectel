@@ -265,12 +265,11 @@ func TestMountLogsRequestWithoutValues(t *testing.T) {
 	e := newEnv(t)
 	e.fake.SetSecret("db", []byte("v1"))
 	req := mountReq(e.params(e.srv.URL, "- key: db\n"), goodSecrets())
-	req.CurrentObjectVersion = []*v1alpha1.ObjectVersion{{Id: "db", Version: "1"}}
 
 	_, err := e.server.Mount(context.Background(), req)
 
 	require.NoError(t, err)
-	assert.Contains(t, e.logs.String(), `"current_object_version"`)
+	assert.Contains(t, e.logs.String(), `"keys":["db"],"versions":["1"]`)
 	assert.False(t, strings.Contains(e.logs.String(), testPassword))
 }
 
@@ -309,4 +308,20 @@ func testGatewayResponse(t *testing.T, code int) {
 	for _, value := range []string{echoed, testPassword, testSecretValue} {
 		assert.NotContains(t, output, value)
 	}
+}
+
+// The driver sends no current versions, so a rotation poll looks like a first mount: a success is
+// never worth an info line.
+func TestMountSuccessIsLoggedAtDebugOnly(t *testing.T) {
+	e := newEnv(t)
+	e.fake.SetSecret("db", []byte("v1"))
+	req := mountReq(e.params(e.srv.URL, "- key: db\n"), goodSecrets())
+
+	for range 2 {
+		_, err := e.server.Mount(context.Background(), req)
+		require.NoError(t, err)
+	}
+
+	assert.NotContains(t, e.logs.String(), `"level":"INFO"`)
+	assert.Equal(t, 2, strings.Count(e.logs.String(), `"level":"DEBUG","msg":"mounted secrets"`))
 }

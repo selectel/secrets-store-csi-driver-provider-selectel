@@ -145,7 +145,7 @@ with `..`, and must be unique among the objects. A `key` that breaks these rules
 
 The provider reports the secret version number as `ObjectVersion.version`. With rotation enabled, the
 driver remounts the volume and updates files (and synced Secrets) when the version changes. Objects with a
-fixed `version` do not change.
+fixed `version` do not change. Successful mounts are logged at `debug` level (`logLevel=debug`), failed ones at `warn`.
 
 ## Mount errors
 

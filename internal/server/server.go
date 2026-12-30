@@ -43,7 +43,7 @@ func (s *Server) Version(_ context.Context, req *v1alpha1.VersionRequest) (*v1al
 }
 
 // Mount reads all requested secrets and returns them as files. The driver always sends the
-// full set of objects, so current_object_version is only logged.
+// full set of objects, so current_object_version is not used.
 func (s *Server) Mount(ctx context.Context, req *v1alpha1.MountRequest) (*v1alpha1.MountResponse, error) {
 	cfg, err := config.Parse(req.GetAttributes(), req.GetSecrets(), req.GetPermission())
 	if err != nil {
@@ -68,13 +68,10 @@ func (s *Server) Mount(ctx context.Context, req *v1alpha1.MountRequest) (*v1alph
 		versions = append(versions, r.Version)
 	}
 
-	current := make([]string, 0, len(req.GetCurrentObjectVersion()))
-	for _, v := range req.GetCurrentObjectVersion() {
-		current = append(current, v.GetId()+"="+v.GetVersion())
-	}
-	s.log.Info("mounted secrets",
+	// Debug: with rotation the driver calls Mount at every poll and sends no current versions.
+	s.log.Debug("mounted secrets",
 		"namespace", cfg.PodNamespace, "pod", cfg.PodName,
-		"keys", keys, "versions", versions, "current_object_version", current)
+		"keys", keys, "versions", versions)
 	return resp, nil
 }
 
