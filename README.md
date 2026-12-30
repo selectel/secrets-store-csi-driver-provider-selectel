@@ -31,7 +31,8 @@ this with `securityContext.pod` and `securityContext.container`; the provider mu
 socket in `providersDir` on the node.
 
 Chart values: `image.repository`, `image.tag` (defaults to the chart `appVersion`), `image.pullPolicy`,
-`providersDir`, `healthPort` (`8080`), `logLevel` (`info`), `resources`, `nodeSelector`, `tolerations`,
+`providersDir`, `healthPort` (`8080`), `logLevel` (`info`), `goMemLimit` (`80MiB`, the soft memory limit of Go: keep
+it below `resources.limits.memory`), `resources`, `nodeSelector`, `tolerations`,
 `affinity`, `podAnnotations`, `priorityClassName`, `securityContext.pod`, `securityContext.container`,
 `serviceAccount.create`, `serviceAccount.name`. See `values.yaml` for the defaults.
 

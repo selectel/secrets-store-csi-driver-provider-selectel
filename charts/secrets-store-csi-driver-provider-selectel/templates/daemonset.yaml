@@ -37,6 +37,11 @@ spec:
             - --endpoint={{ .Values.providersDir }}/selectel.sock
             - --health-addr=:{{ .Values.healthPort }}
             - --log-level={{ .Values.logLevel }}
+          {{- with .Values.goMemLimit }}
+          env:
+            - name: GOMEMLIMIT
+              value: {{ . | quote }}
+          {{- end }}
           {{- with .Values.securityContext.container }}
           securityContext:
             {{- toYaml . | nindent 12 }}

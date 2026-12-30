@@ -16,6 +16,10 @@ resources:
   limits:
     memory: 100Mi
 
+# Soft memory limit of the Go runtime (GOMEMLIMIT). Keep it below resources.limits.memory and change
+# them together. Empty means the variable is not set.
+goMemLimit: 80MiB
+
 nodeSelector:
   kubernetes.io/os: linux
 tolerations: []
