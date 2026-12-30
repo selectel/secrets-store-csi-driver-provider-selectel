@@ -1,0 +1,5 @@
+bin/
+.git/
+charts/
+e2e/kind*
+*.md
